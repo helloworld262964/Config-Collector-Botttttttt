@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Admin Console — Config Relay</title>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B0E14; --panel:#121722; --panel2:#161D2B; --line:#232B3A; --line2:#2C3547;
+    --text:#E7ECF5; --muted:#7C8798; --dim:#4B5468;
+    --good:#3FD68C; --warn:#F5C451; --bad:#F2545B; --accent:#5B8DEF;
+    --mono:'IBM Plex Mono',monospace; --sans:'Inter',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0; background:var(--bg); color:var(--text); font-family:var(--sans); min-height:100vh; display:flex;}
+
+  .rail{width:212px; flex-shrink:0; border-right:1px solid var(--line); background:var(--panel);
+        padding:20px 14px; position:sticky; top:0; height:100vh; overflow-y:auto;}
+  .brand{font-family:var(--mono); font-size:13px; font-weight:600; color:var(--accent); margin-bottom:22px;
+         display:flex; align-items:center; gap:8px;}
+  .brand .dot{width:6px;height:6px;border-radius:50%;background:var(--good);
+              box-shadow:0 0 0 3px rgba(63,214,140,.15); animation:pulse 2.4s ease-in-out infinite;}
+  @keyframes pulse{0%,100%{opacity:1;}50%{opacity:.4;}}
+  .nav-item{display:flex; align-items:center; gap:10px; padding:9px 10px; border-radius:8px; font-size:13.5px;
+            color:var(--muted); cursor:pointer; margin-bottom:2px; font-weight:500;}
+  .nav-item:hover{background:var(--panel2); color:var(--text);}
+  .nav-item.active{background:var(--panel2); color:var(--text); box-shadow:inset 2px 0 0 var(--accent);}
+
+  .main{flex:1; padding:28px 32px 60px; max-width:1180px;}
+  .pagehead{display:flex; justify-content:space-between; align-items:flex-end; margin-bottom:22px;}
+  .pagehead h1{font-size:22px; margin:0; letter-spacing:-0.01em;}
+  .pagehead .meta{color:var(--dim); font-family:var(--mono); font-size:12px; margin-top:4px;}
+
+  .grid{display:grid; grid-template-columns:repeat(4,1fr); gap:12px; margin-bottom:26px;}
+  @media(max-width:900px){.grid{grid-template-columns:repeat(2,1fr);}}
+  .card{background:linear-gradient(180deg,var(--panel2),var(--panel)); border:1px solid var(--line);
+        border-radius:11px; padding:16px 18px;}
+  .card .num{font-family:var(--mono); font-size:24px; font-weight:600;}
+  .card .lbl{color:var(--muted); font-size:11.5px; text-transform:uppercase; letter-spacing:.05em; margin-top:4px;}
+  .card.good .num{color:var(--good);} .card.warn .num{color:var(--warn);}
+  .card.bad .num{color:var(--bad);} .card.accent .num{color:var(--accent);}
+
+  .panel{background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:20px; margin-bottom:20px;}
+  .panel h2{font-size:14px; margin:0 0 14px; color:var(--text); font-weight:700;
+            display:flex; align-items:center; justify-content:space-between;}
+  table{width:100%; border-collapse:collapse; font-size:13px;}
+  th{text-align:left; color:var(--dim); font-weight:600; font-size:11px; text-transform:uppercase;
+     letter-spacing:.04em; padding:8px 10px; border-bottom:1px solid var(--line);}
+  td{padding:9px 10px; border-bottom:1px solid var(--line); color:var(--text); vertical-align:top;}
+  tr:last-child td{border-bottom:none;}
+  .mono{font-family:var(--mono); font-size:12px;}
+  .pill{display:inline-block; padding:2px 9px; border-radius:99px; font-size:11px; font-weight:600; white-space:nowrap;}
+  .pill.on{background:rgba(63,214,140,.12); color:var(--good);}
+  .pill.off{background:rgba(242,84,91,.12); color:var(--bad);}
+  .pill.vip{background:rgba(245,196,81,.12); color:var(--warn);}
+  .pill.muted{background:rgba(124,135,152,.12); color:var(--muted);}
+  .btn{background:var(--panel2); border:1px solid var(--line2); color:var(--text); border-radius:7px;
+       padding:6px 12px; font-size:12px; cursor:pointer; font-family:var(--sans); font-weight:600;}
+  .btn:hover{border-color:var(--accent);}
+  .btn.small{padding:4px 10px; font-size:11.5px;}
+  .pagination{display:flex; gap:8px; margin-top:14px; align-items:center; justify-content:flex-end;}
+  .pagination .p{color:var(--dim); font-family:var(--mono); font-size:12px;}
+  input.search{background:var(--panel2); border:1px solid var(--line2); border-radius:8px; padding:8px 12px;
+               color:var(--text); font-size:13px; width:260px; font-family:var(--sans);}
+  .empty{color:var(--dim); font-size:13px; padding:20px 0; text-align:center; font-family:var(--mono);}
+  .tab-content{display:none;} .tab-content.active{display:block;}
+  .note{color:var(--dim); font-size:12.5px; font-family:var(--mono); line-height:1.6; margin-top:6px;}
+  .refresh-hint{color:var(--dim); font-size:11px; font-family:var(--mono);}
+</style>
+</head>
+<body>
+  <div class="rail">
+    <div class="brand"><span class="dot"></span> ADMIN CONSOLE</div>
+    <div class="nav-item active" data-tab="overview">📊 Overview</div>
+    <div class="nav-item" data-tab="sources">📡 Sources</div>
+    <div class="nav-item" data-tab="users">👥 Users</div>
+    <div class="nav-item" data-tab="moderation">🛡 Moderation</div>
+    <div class="nav-item" data-tab="rules">⚙️ Rules</div>
+    <div class="nav-item" data-tab="feedback">💬 Feedback</div>
+    <div class="nav-item" data-tab="github">🌐 GitHub Sources</div>
+    <div class="nav-item" data-tab="logs">📋 Logs</div>
+  </div>
+
+  <div class="main">
+    <div class="tab-content active" id="tab-overview">
+      <div class="pagehead"><div><h1>Overview</h1><div class="meta">Live from bot_database.db — refreshes every 15s</div></div></div>
+      <div class="grid" id="ov-grid"></div>
+      <div class="panel">
+        <h2>Today</h2>
+        <div class="grid" style="grid-template-columns:repeat(2,1fr);" id="ov-today"></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-sources">
+      <div class="pagehead"><div><h1>Sources</h1><div class="meta">All config sources the bot pulls from</div></div></div>
+      <div class="panel">
+        <table>
+          <thead><tr><th>ID</th><th>URL</th><th>Status</th><th>Fails</th><th>Datacenter</th><th>Found via</th><th></th></tr></thead>
+          <tbody id="sources-body"></tbody>
+        </table>
+        <div class="pagination"><button class="btn small" onclick="changePage('sources',-1)">‹ Prev</button><span class="p" id="sources-p"></span><button class="btn small" onclick="changePage('sources',1)">Next ›</button></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-users">
+      <div class="pagehead"><div><h1>Users</h1><div class="meta">Everyone who has used the bot</div></div></div>
+      <div class="panel">
+        <div style="margin-bottom:14px;"><input class="search" id="user-search" placeholder="Search by ID, username, or name…" onkeydown="if(event.key==='Enter')loadUsers(1)"></div>
+        <table>
+          <thead><tr><th>ID</th><th>Username</th><th>Name</th><th>Lang</th><th>VIP</th><th>Downloads</th><th>Last seen</th><th>State</th></tr></thead>
+          <tbody id="users-body"></tbody>
+        </table>
+        <div class="pagination"><button class="btn small" onclick="changePage('users',-1)">‹ Prev</button><span class="p" id="users-p"></span><button class="btn small" onclick="changePage('users',1)">Next ›</button></div>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-moderation">
+      <div class="pagehead"><div><h1>Moderation</h1><div class="meta">Banned users and blocked IPs</div></div></div>
+      <div class="panel">
+        <h2>Banned users</h2>
+        <table>
+          <thead><tr><th>User ID</th><th>Reason</th><th>Banned at</th></tr></thead>
+          <tbody id="banned-body"></tbody>
+        </table>
+      </div>
+      <div class="panel">
+        <h2>IP blacklist</h2>
+        <table>
+          <thead><tr><th>IP</th><th>Reason</th><th>Added at</th></tr></thead>
+          <tbody id="blacklist-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-rules">
+      <div class="pagehead"><div><h1>Automation rules</h1><div class="meta">Conditions the bot evaluates automatically</div></div></div>
+      <div class="panel">
+        <table>
+          <thead><tr><th>Name</th><th>Condition</th><th>Action</th><th>Status</th><th>Last triggered</th></tr></thead>
+          <tbody id="rules-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-feedback">
+      <div class="pagehead"><div><h1>User feedback</h1><div class="meta">Reports users filed about specific configs</div></div></div>
+      <div style="margin-bottom:14px;"><input class="search" id="feedback-search" placeholder="Search by user ID, config hash, or reason…" onkeydown="if(event.key==='Enter')loadFeedback()"></div>
+      <div class="panel">
+        <table>
+          <thead><tr><th>User</th><th>Config hash</th><th>Reason</th><th>When</th></tr></thead>
+          <tbody id="feedback-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-github">
+      <div class="pagehead"><div><h1>Discovered GitHub sources</h1><div class="meta">Found automatically by the periodic GitHub search</div></div></div>
+      <div class="panel">
+        <table>
+          <thead><tr><th>Repo</th><th>URL</th><th>Stars</th><th>Found at</th><th>Notified</th></tr></thead>
+          <tbody id="github-body"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="tab-content" id="tab-logs">
+      <div class="pagehead"><div><h1>System logs</h1><div class="meta">Last 150 entries</div></div></div>
+      <div style="margin-bottom:14px;"><input class="search" id="logs-search" placeholder="Search by level, source, or message…" onkeydown="if(event.key==='Enter')loadLogs()"></div>
+      <div class="panel"><table><thead><tr><th>Time</th><th>Level</th><th>Source</th><th>Message</th></tr></thead><tbody id="logs-body"></tbody></table></div>
+    </div>
+  </div>
+
+<script>
+const TOKEN = "{{ token }}";
+const pages = {sources:1, users:1};
+
+function api(path){
+  const sep = path.includes('?') ? '&' : '?';
+  return fetch(path + sep + 'token=' + encodeURIComponent(TOKEN)).then(r=>r.json());
+}
+function apiPost(path, body){
+  const sep = path.includes('?') ? '&' : '?';
+  return fetch(path + sep + 'token=' + encodeURIComponent(TOKEN), {
+    method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body||{})
+  }).then(r=>r.json());
+}
+
+document.querySelectorAll('.nav-item').forEach(el=>{
+  el.addEventListener('click', ()=>{
+    document.querySelectorAll('.nav-item').forEach(x=>x.classList.remove('active'));
+    document.querySelectorAll('.tab-content').forEach(x=>x.classList.remove('active'));
+    el.classList.add('active');
+    document.getElementById('tab-'+el.dataset.tab).classList.add('active');
+    refreshTab(el.dataset.tab);
+  });
+});
+
+function refreshTab(kind){
+  if(kind==='overview')   loadOverview();
+  if(kind==='sources')    loadSources();
+  if(kind==='users')      loadUsers(pages.users);
+  if(kind==='moderation') loadModeration();
+  if(kind==='rules')      loadRules();
+  if(kind==='feedback')   loadFeedback();
+  if(kind==='github')     loadGithub();
+  if(kind==='logs')       loadLogs();
+}
+
+function changePage(kind, delta){
+  pages[kind] = Math.max(1, pages[kind]+delta);
+  if(kind==='sources') loadSources();
+  if(kind==='users') loadUsers(pages.users);
+}
+
+function esc(s){
+  return (s ?? '').toString().replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+
+async function loadOverview(){
+  const d = await api('/api/admin/overview');
+  document.getElementById('ov-grid').innerHTML = `
+    <div class="card accent"><div class="num">${d.sources_enabled}/${d.sources_total}</div><div class="lbl">Sources enabled</div></div>
+    <div class="card"><div class="num">${d.users_total.toLocaleString()}</div><div class="lbl">Total users</div></div>
+    <div class="card warn"><div class="num">${d.vip_total}</div><div class="lbl">VIP users</div></div>
+    <div class="card bad"><div class="num">${d.banned_total}</div><div class="lbl">Banned users</div></div>
+    <div class="card"><div class="num">${d.blacklisted_ips}</div><div class="lbl">Blacklisted IPs</div></div>
+    <div class="card"><div class="num">${d.feedback_total}</div><div class="lbl">Feedback reports</div></div>
+    <div class="card accent"><div class="num">${d.rules_enabled}/${d.rules_total}</div><div class="lbl">Rules enabled</div></div>
+    <div class="card"><div class="num">${d.github_sources_found}</div><div class="lbl">GitHub sources found</div></div>
+  `;
+  document.getElementById('ov-today').innerHTML = `
+    <div class="card accent"><div class="num">${d.today_requests.toLocaleString()}</div><div class="lbl">Requests today</div></div>
+    <div class="card good"><div class="num">${d.today_configs.toLocaleString()}</div><div class="lbl">Configs delivered today</div></div>
+  `;
+}
+
+async function loadSources(){
+  const d = await api('/api/admin/sources?page='+pages.sources);
+  document.getElementById('sources-p').textContent = `Page ${d.page} / ${d.pages}`;
+  document.getElementById('sources-body').innerHTML = d.items.length ? d.items.map(s => `
+    <tr>
+      <td class="mono">${s.id}</td>
+      <td class="mono" style="max-width:360px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${esc(s.url)}">${esc(s.url)}</td>
+      <td><span class="pill ${s.enabled ? 'on' : 'off'}">${s.enabled ? 'ENABLED' : 'DISABLED'}</span></td>
+      <td class="mono">${s.fail_count}</td>
+      <td class="mono">${esc(s.datacenter) || '—'}</td>
+      <td class="mono">${esc(s.found_via) || '—'}</td>
+      <td><button class="btn small" onclick="toggleSource(${s.id}, this)">${s.enabled ? 'Disable' : 'Enable'}</button></td>
+    </tr>`).join('') : '<tr><td colspan="7" class="empty">No sources found</td></tr>';
+}
+async function toggleSource(id, btn){
+  btn.disabled = true;
+  const r = await apiPost(`/api/admin/sources/${id}/toggle`);
+  if(r.ok) loadSources(); else btn.disabled = false;
+}
+
+async function loadUsers(page){
+  pages.users = page || pages.users;
+  const search = document.getElementById('user-search').value.trim();
+  const d = await api(`/api/admin/users?page=${pages.users}&search=${encodeURIComponent(search)}`);
+  document.getElementById('users-p').textContent = `Page ${d.page} / ${d.pages}`;
+  document.getElementById('users-body').innerHTML = d.items.length ? d.items.map(u => `
+    <tr>
+      <td class="mono">${u.user_id}</td>
+      <td class="mono">${u.username ? '@'+esc(u.username) : '—'}</td>
+      <td>${esc(u.first_name) || '—'}</td>
+      <td class="mono">${(u.language||'—').toUpperCase()}</td>
+      <td>${u.is_vip ? '<span class="pill vip">VIP</span>' : '—'}</td>
+      <td class="mono">${u.total_downloads.toLocaleString()}</td>
+      <td class="mono">${(u.last_seen||'—').toString().replace('T',' ').slice(0,16)}</td>
+      <td class="mono">${esc(u.user_state) || '—'}</td>
+    </tr>`).join('') : '<tr><td colspan="8" class="empty">No users found</td></tr>';
+}
+
+async function loadModeration(){
+  const b = await api('/api/admin/banned');
+  document.getElementById('banned-body').innerHTML = b.items.length ? b.items.map(x => `
+    <tr><td class="mono">${x.user_id}</td><td>${esc(x.reason)||'—'}</td><td class="mono">${(x.banned_at||'').replace('T',' ').slice(0,16)}</td></tr>
+  `).join('') : '<tr><td colspan="3" class="empty">No banned users</td></tr>';
+
+  const bl = await api('/api/admin/blacklist');
+  document.getElementById('blacklist-body').innerHTML = bl.items.length ? bl.items.map(x => `
+    <tr><td class="mono">${esc(x.ip)}</td><td>${esc(x.reason)||'—'}</td><td class="mono">${(x.added_at||'').replace('T',' ').slice(0,16)}</td></tr>
+  `).join('') : '<tr><td colspan="3" class="empty">No blocked IPs</td></tr>';
+}
+
+async function loadRules(){
+  const d = await api('/api/admin/rules');
+  document.getElementById('rules-body').innerHTML = d.items.length ? d.items.map(r => `
+    <tr>
+      <td>${esc(r.name)}</td>
+      <td class="mono" style="max-width:220px;">${esc(r.condition)}</td>
+      <td class="mono" style="max-width:220px;">${esc(r.action)}</td>
+      <td><span class="pill ${r.enabled ? 'on' : 'off'}">${r.enabled ? 'ON' : 'OFF'}</span></td>
+      <td class="mono">${(r.last_triggered||'never').toString().replace('T',' ').slice(0,16)}</td>
+    </tr>`).join('') : '<tr><td colspan="5" class="empty">No rules configured</td></tr>';
+}
+
+async function loadFeedback(){
+  const term = document.getElementById('feedback-search')?.value.trim() || '';
+  const d = await api('/api/admin/feedback' + (term ? ('?q=' + encodeURIComponent(term)) : ''));
+  document.getElementById('feedback-body').innerHTML = d.items.length ? d.items.map(f => `
+    <tr><td class="mono">${f.user_id}</td><td class="mono">${esc(f.config_hash)}</td><td>${esc(f.reason)||'—'}</td><td class="mono">${(f.timestamp||'').replace('T',' ').slice(0,16)}</td></tr>
+  `).join('') : '<tr><td colspan="4" class="empty">No feedback yet</td></tr>';
+}
+
+async function loadGithub(){
+  const d = await api('/api/admin/github_sources');
+  document.getElementById('github-body').innerHTML = d.items.length ? d.items.map(g => `
+    <tr>
+      <td>${esc(g.repo)}</td>
+      <td class="mono" style="max-width:320px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">${esc(g.url)}</td>
+      <td class="mono">${g.stars ?? 0}</td>
+      <td class="mono">${(g.found_at||'').replace('T',' ').slice(0,16)}</td>
+      <td>${g.notified ? '✅' : '—'}</td>
+    </tr>`).join('') : '<tr><td colspan="5" class="empty">No sources discovered yet</td></tr>';
+}
+
+async function loadLogs(){
+  const term = document.getElementById('logs-search')?.value.trim() || '';
+  const d = await api('/api/admin/logs' + (term ? ('?q=' + encodeURIComponent(term)) : ''));
+  document.getElementById('logs-body').innerHTML = d.items.length ? d.items.map(l => `
+    <tr><td class="mono">${(l.timestamp||'').replace('T',' ').slice(0,19)}</td>
+        <td><span class="pill ${l.level==='ERROR'?'off':'on'}">${esc(l.level)}</span></td>
+        <td class="mono">${esc(l.source)||'—'}</td>
+        <td style="max-width:560px;">${esc(l.message)}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">No logs</td></tr>';
+}
+
+loadOverview(); loadSources(); loadUsers(1); loadModeration(); loadRules(); loadFeedback(); loadGithub(); loadLogs();
+setInterval(()=>{
+  const activeNav = document.querySelector('.nav-item.active');
+  refreshTab(activeNav ? activeNav.dataset.tab : 'overview');
+}, 15000);
+</script>
+</body>
+</html>
